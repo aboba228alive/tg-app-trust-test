@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Моё мини-приложение</title>
+  <!-- Обязательный скрипт для работы внутри Telegram -->
+  <script src="https://telegram.org"></script>
+  <style>
+    body {
+      font-family: sans-serif;
+      background-color: var(--tg-theme-bg-color, #ffffff);
+      color: var(--tg-theme-text-color, #000000);
+      padding: 20px;
+    }
+    button {
+      padding: 12px 20px;
+      background-color: var(--tg-theme-button-color, #3390ec);
+      color: var(--tg-theme-button-text-color, #ffffff);
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+  <h2 id="greeting">Привет!</h2>
+  <button onclick="Telegram.WebApp.close()">Закрыть приложение</button>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    // Подставляем имя пользователя из Telegram, если оно доступно
+    const user = tg.initDataUnsafe?.user;
+    if (user) {
+      document.getElementById('greeting').innerText = `Привет, ${user.first_name}!`;
+    }
+  </script>
+</body>
+</html>
+
