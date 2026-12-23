@@ -2,42 +2,225 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Моё мини-приложение</title>
-  <!-- Обязательный скрипт для работы внутри Telegram -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Тест на доверие</title>
   <script src="https://telegram.org"></script>
+  <script src="https://jsdelivr.net"></script>
   <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
     body {
-      font-family: sans-serif;
-      background-color: var(--tg-theme-bg-color, #ffffff);
-      color: var(--tg-theme-text-color, #000000);
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+      color: #fff;
       padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
     }
-    button {
-      padding: 12px 20px;
-      background-color: var(--tg-theme-button-color, #3390ec);
-      color: var(--tg-theme-button-text-color, #ffffff);
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 24px;
+      padding: 24px;
+      margin-top: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    h1 { font-size: 24px; font-weight: 800; margin-bottom: 8px; background: linear-gradient(90deg, #ff7eb3, #ff758c, #a18cd1); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    p.sub { font-size: 14px; color: rgba(255,255,255,0.7); margin-bottom: 20px; line-height: 1.4; }
+    .score-badge {
+      font-size: 48px;
+      font-weight: 900;
+      text-align: center;
+      margin: 16px 0;
+      background: linear-gradient(90deg, #43e97b 0%, #38f9d7 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 10px;
+      border-radius: 5px;
+      background: rgba(255,255,255,0.2);
+      outline: none;
+      margin: 16px 0 24px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #ff758c, #ff7eb3);
+      cursor: pointer;
+      box-shadow: 0 0 15px rgba(255, 117, 140, 0.8);
+    }
+    .btn {
+      width: 100%;
+      padding: 15px;
       border: none;
-      border-radius: 8px;
+      border-radius: 16px;
       font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(90deg, #ff758c 0%, #ff7eb3 100%);
+      cursor: pointer;
+      transition: transform 0.15s ease;
     }
+    .btn:active { transform: scale(0.97); }
+    .btn-secondary {
+      background: rgba(255,255,255,0.12);
+      margin-top: 10px;
+    }
+    .result-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      background: rgba(0,0,0,0.25);
+      border-radius: 14px;
+      margin-bottom: 10px;
+    }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
-  <h2 id="greeting">Привет!</h2>
-  <button onclick="Telegram.WebApp.close()">Закрыть приложение</button>
+
+  <!-- ЭКРАН ПРОФИЛЯ (ТВОЙ) -->
+  <div id="profileView" class="card hidden">
+    <h1>Твой индекс доверия</h1>
+    <p class="sub">Кидай ссылку друзьям, пусть оценят тебя от 1 до 10.</p>
+    
+    <div style="text-align:center; font-size:13px; color:#aaa;">Средний балл</div>
+    <div class="score-badge" id="totalAvg">—</div>
+
+    <button class="btn" onclick="copyRefLink()">Скопировать реф-ссылку</button>
+    <button class="btn btn-secondary" onclick="loadStats()">Обновить результаты</button>
+
+    <h3 style="margin: 22px 0 12px; font-size: 16px;">Оценки друзей:</h3>
+    <div id="friendsList"><p class="sub">Пока никто не прошёл тест.</p></div>
+  </div>
+
+  <!-- ЭКРАН ТЕСТА (ДЛЯ ДРУЗЕЙ) -->
+  <div id="quizView" class="card hidden">
+    <h1 id="qTitle">Вопрос 1 из 4</h1>
+    <p class="sub" id="qText">Насколько ты бы доверил(а) этому человеку крупную сумму денег без расписки?</p>
+    
+    <div class="score-badge" id="sliderVal">5</div>
+    <input type="range" id="slider" min="1" max="10" value="5" oninput="updateVal(this.value)">
+    
+    <button class="btn" id="nextBtn" onclick="nextQuestion()">Дальше</button>
+  </div>
+
+  <!-- ЭКРАН ФИНИША -->
+  <div id="doneView" class="card hidden" style="text-align:center;">
+    <h1>Готово!</h1>
+    <p class="sub">Твои оценки отправлены. Хочешь проверить, насколько доверяют тебе?</p>
+    <button class="btn" onclick="switchToMyProfile()">Создать свой тест</button>
+  </div>
 
   <script>
+    // === НАСТРОЙКИ (ВСТАВЬ СВОИ ДАННЫЕ) ===
+    const SUPABASE_URL = 'https://wqzficfsjufrtfzreonf.supabase.co/rest/v1/';
+    const SUPABASE_KEY = 'sb_publishable_sCwOy9eUcGugCPE1D98gew_AQXAQOOV';
+    const BOT_APP_LINK = 'https://t.me/apfs51bot'; // Ссылка из /newapp
+
+    const QUESTIONS = [
+      "Насколько ты доверил(а) бы мне свой самый главный секрет?",
+      "Насколько ты уверен(а), что я приеду выручать тебя в 3 часа ночи?",
+      "Насколько спокойно ты дал(а) бы мне в долг крупную сумму без расписки?",
+      "Насколько ты доверил(а) бы мне выбрать для тебя подарок или образ вслепую?"
+    ];
+
     const tg = window.Telegram.WebApp;
     tg.ready();
     tg.expand();
 
-    // Подставляем имя пользователя из Telegram, если оно доступно
-    const user = tg.initDataUnsafe?.user;
-    if (user) {
-      document.getElementById('greeting').innerText = `Привет, ${user.first_name}!`;
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const user = tg.initDataUnsafe?.user || { id: 'demo_user', first_name: 'Гость' };
+    const startParam = tg.initDataUnsafe?.start_param; // Сюда прилетает ID пригласившего
+
+    let currentStep = 0;
+    let answers = [];
+
+    // Определяем, кто зашёл: владелец или друг по реф-ссылке
+    if (startParam && String(startParam) !== String(user.id)) {
+      document.getElementById('quizView').classList.remove('hidden');
+      renderQuestion();
+    } else {
+      switchToMyProfile();
+    }
+
+    function updateVal(v) {
+      document.getElementById('sliderVal').innerText = v;
+      tg.HapticFeedback?.selectionChanged();
+    }
+
+    function renderQuestion() {
+      document.getElementById('qTitle').innerText = `Вопрос ${currentStep + 1} из ${QUESTIONS.length}`;
+      document.getElementById('qText').innerText = QUESTIONS[currentStep];
+      document.getElementById('slider').value = 5;
+      document.getElementById('sliderVal').innerText = 5;
+      document.getElementById('nextBtn').innerText = currentStep === QUESTIONS.length - 1 ? 'Отправить оценки' : 'Дальше';
+    }
+
+    async function nextQuestion() {
+      const val = Number(document.getElementById('slider').value);
+      answers.push(val);
+      tg.HapticFeedback?.impactOccurred('medium');
+
+      if (currentStep < QUESTIONS.length - 1) {
+        currentStep++;
+        renderQuestion();
+      } else {
+        const avg = (answers.reduce((a, b) => a + b, 0) / answers.length).toFixed(1);
+        await db.from('results').insert([{
+          owner_id: String(startParam),
+          friend_name: user.first_name || 'Аноним',
+          avg_score: Number(avg),
+          answers: answers
+        }]);
+        document.getElementById('quizView').classList.add('hidden');
+        document.getElementById('doneView').classList.remove('hidden');
+      }
+    }
+
+    function switchToMyProfile() {
+      document.getElementById('doneView').classList.add('hidden');
+      document.getElementById('quizView').classList.add('hidden');
+      document.getElementById('profileView').classList.remove('hidden');
+      loadStats();
+    }
+
+    function copyRefLink() {
+      const link = `${BOT_APP_LINK}?startapp=${user.id}`;
+      navigator.clipboard.writeText(link);
+      tg.showAlert('Ссылка скопирована! Отправь её друзьям:\n' + link);
+    }
+
+    async function loadStats() {
+      const { data, error } = await db
+        .from('results')
+        .select('*')
+        .eq('owner_id', String(user.id))
+        .order('id', { ascending: false });
+
+      if (!data || data.length === 0) return;
+
+      const total = (data.reduce((sum, item) => sum + item.avg_score, 0) / data.length).toFixed(1);
+      document.getElementById('totalAvg').innerText = `${total} / 10`;
+
+      const list = document.getElementById('friendsList');
+      list.innerHTML = data.map(item => `
+        <div class="result-item">
+          <span>${item.friend_name}</span>
+          <strong style="color:#43e97b;">${item.avg_score} / 10</strong>
+        </div>
+      `).join('');
     }
   </script>
 </body>
 </html>
-
