@@ -224,16 +224,22 @@
             },
             body: JSON.stringify({
               owner_id: String(startParam),
+              friend_id: String(user.id),
               friend_name: user.first_name || 'Аноним',
               avg_score: avg,
               answers: answers
             })
-          });
-          if (!res.ok) {
-            const errText = await res.text();
-            showError('База отклонила запись: ' + errText);
-            return;
-          }
+            });
+
+            if (!res.ok) {
+              if (res.status === 401 || res.status === 403) {
+                showError('Доступ ограничен: отправка оценок запрещена.');
+              } else {
+                const errText = await res.text();
+                showError('База отклонила запись: ' + errText);
+              }
+              return;
+            }
           document.getElementById('quizView').classList.add('hidden');
           document.getElementById('doneView').classList.remove('hidden');
         } catch (e) {
