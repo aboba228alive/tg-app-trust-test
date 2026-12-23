@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Тест на доверие</title>
+  <!-- Полные ссылки на библиотеки -->
   <script src="https://telegram.org"></script>
   <script src="https://jsdelivr.net"></script>
   <style>
@@ -84,10 +85,23 @@
       border-radius: 14px;
       margin-bottom: 10px;
     }
+    .error-box {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(255, 70, 70, 0.25);
+      border: 1px solid #ff5555;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 13px;
+      margin-bottom: 10px;
+      word-break: break-word;
+    }
     .hidden { display: none; }
   </style>
 </head>
 <body>
+
+  <div id="errorBox" class="error-box hidden"></div>
 
   <!-- ЭКРАН ПРОФИЛЯ (ТВОЙ) -->
   <div id="profileView" class="card hidden">
@@ -107,7 +121,7 @@
   <!-- ЭКРАН ТЕСТА (ДЛЯ ДРУЗЕЙ) -->
   <div id="quizView" class="card hidden">
     <h1 id="qTitle">Вопрос 1 из 4</h1>
-    <p class="sub" id="qText">Насколько ты бы доверил(а) этому человеку крупную сумму денег без расписки?</p>
+    <p class="sub" id="qText"></p>
     
     <div class="score-badge" id="sliderVal">5</div>
     <input type="range" id="slider" min="1" max="10" value="5" oninput="updateVal(this.value)">
@@ -123,10 +137,11 @@
   </div>
 
   <script>
-    // === НАСТРОЙКИ (ВСТАВЬ СВОИ ДАННЫЕ) ===
-    const SUPABASE_URL = 'https://wqzficfsjufrtfzreonf.supabase.co/rest/v1/';
+    // === НАСТРОЙКИ ===
+    const SUPABASE_URL = 'https://wqzficfsjufrtfzreonf.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_sCwOy9eUcGugCPE1D98gew_AQXAQOOV';
-    const BOT_APP_LINK = 'https://t.me/apfs51bot'; // Ссылка из /newapp
+    // Если создавал Mini App через /newapp, допиши в конце /короткое_имя (например https://t.me)
+    const BOT_APP_LINK = 'https://t.me';
 
     const QUESTIONS = [
       "Насколько ты доверил(а) бы мне свой самый главный секрет?",
@@ -135,18 +150,33 @@
       "Насколько ты доверил(а) бы мне выбрать для тебя подарок или образ вслепую?"
     ];
 
-    const tg = window.Telegram.WebApp;
-    tg.ready();
-    tg.expand();
+    function showError(msg) {
+      const box = document.getElementById('errorBox');
+      box.innerText = 'Ошибка: ' + msg;
+      box.classList.remove('hidden');
+    }
 
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    const user = tg.initDataUnsafe?.user || { id: 'demo_user', first_name: 'Гость' };
-    const startParam = tg.initDataUnsafe?.start_param; // Сюда прилетает ID пригласившего
+    window.onerror = function(msg) { showError(msg); };
+
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    let db = null;
+    try {
+      db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    } catch (e) {
+      showError('Ошибка Supabase: ' + e.message);
+    }
+
+    const user = tg?.initDataUnsafe?.user || { id: 'demo_user', first_name: 'Гость' };
+    const startParam = tg?.initDataUnsafe?.start_param;
 
     let currentStep = 0;
     let answers = [];
 
-    // Определяем, кто зашёл: владелец или друг по реф-ссылке
     if (startParam && String(startParam) !== String(user.id)) {
       document.getElementById('quizView').classList.remove('hidden');
       renderQuestion();
@@ -156,7 +186,7 @@
 
     function updateVal(v) {
       document.getElementById('sliderVal').innerText = v;
-      tg.HapticFeedback?.selectionChanged();
+      tg?.HapticFeedback?.selectionChanged();
     }
 
     function renderQuestion() {
@@ -170,19 +200,23 @@
     async function nextQuestion() {
       const val = Number(document.getElementById('slider').value);
       answers.push(val);
-      tg.HapticFeedback?.impactOccurred('medium');
+      tg?.HapticFeedback?.impactOccurred('medium');
 
       if (currentStep < QUESTIONS.length - 1) {
         currentStep++;
         renderQuestion();
       } else {
-        const avg = (answers.reduce((a, b) => a + b, 0) / answers.length).toFixed(1);
-        await db.from('results').insert([{
+        const avg = Number((answers.reduce((a, b) => a + b, 0) / answers.length).toFixed(1));
+        const { error } = await db.from('results').insert([{
           owner_id: String(startParam),
           friend_name: user.first_name || 'Аноним',
-          avg_score: Number(avg),
+          avg_score: avg,
           answers: answers
         }]);
+        if (error) {
+          showError('Не сохранилось в базу: ' + error.message);
+          return;
+        }
         document.getElementById('quizView').classList.add('hidden');
         document.getElementById('doneView').classList.remove('hidden');
       }
@@ -198,16 +232,25 @@
     function copyRefLink() {
       const link = `${BOT_APP_LINK}?startapp=${user.id}`;
       navigator.clipboard.writeText(link);
-      tg.showAlert('Ссылка скопирована! Отправь её друзьям:\n' + link);
+      if (tg?.showAlert) {
+        tg.showAlert('Ссылка скопирована! Отправь её друзьям:\n' + link);
+      } else {
+        alert('Ссылка скопирована!\n' + link);
+      }
     }
 
     async function loadStats() {
+      if (!db) return;
       const { data, error } = await db
         .from('results')
         .select('*')
         .eq('owner_id', String(user.id))
         .order('id', { ascending: false });
 
+      if (error) {
+        showError('Ошибка загрузки базы: ' + error.message);
+        return;
+      }
       if (!data || data.length === 0) return;
 
       const total = (data.reduce((sum, item) => sum + item.avg_score, 0) / data.length).toFixed(1);
