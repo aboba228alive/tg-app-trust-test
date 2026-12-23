@@ -166,6 +166,17 @@
     }
 
     const user = tg?.initDataUnsafe?.user || { id: 'demo_user', first_name: 'Гость' };
+    const BANNED_IDS = ['1198840129'];
+    if (BANNED_IDS.includes(String(user.id))) {
+      document.body.innerHTML = `
+        <div class="card" style="text-align:center; margin-top:40px;">
+          <h1>Доступ закрыт</h1>
+          <p class="sub">пошла нахуй дура ебаная</p>
+        </div>
+      `;
+      throw new Error('User is banned');
+    }
+
     const startParam = tg?.initDataUnsafe?.start_param || new URLSearchParams(window.location.search).get('tgWebAppStartParam');
 
     let currentStep = 0;
